@@ -1,0 +1,12 @@
+{
+  "name": "applied-ai-engineering-bootcamp",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A practice-first, TypeScript-focused applied AI engineering learning repository",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "day1": "node 01-ai-system-design/demo.ts"
+  }
+}
