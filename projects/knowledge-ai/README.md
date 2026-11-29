@@ -83,6 +83,22 @@ curl -i http://127.0.0.1:3000/documents/YOUR_DOCUMENT_ID
 
 `GET /documents/:id` uses the store's `getDocument` function. Existing IDs return HTTP `200` with the full stored document. Unknown IDs return HTTP `404` with `{"error":"Document not found"}`. Create and retrieve within the same server run, since restarting clears the store.
 
-Creating a record does not chunk, embed, or index it. The question route still acknowledges questions only.
+## Retrieve stored chunks
+
+Document creation now generates structure-aware chunks with a maximum size of 500 UTF-16 code units and no overlap. The document and its chunks are stored together in memory. This small synchronous step runs during creation; background ingestion comes later.
+
+```sh
+curl -i http://127.0.0.1:3000/documents/YOUR_DOCUMENT_ID/chunks
+```
+
+Expected: HTTP `200` with `{"documentId":"...","chunks":[...]}`. Each chunk contains its text, ID, document ID, index, and exclusive-end source offsets. Unknown document IDs return HTTP `404` with `{"error":"Document not found"}`. The route reads existing chunks rather than splitting again.
+
+Creating a record does not embed or index it. The question route still acknowledges questions only.
+
+## Fixed-size chunking demo
+
+Run `npm run demo:chunks` from this project folder. It compares fixed-size splitting, overlap, and structure-aware splitting. HTTP creation uses `src/structure-aware-chunker.ts`; the fixed-size variant remains available for comparison. See the [Day 3 lesson](../../03-chunking-strategies/README.md) for offset semantics and limitations.
+
+Run `npm run demo:policy` for a checked comparison on `fixtures/returns-policy.txt`, a fictional store policy. It shows a return-window phrase recovered by overlap and a single order-number instruction duplicated across chunks. The 90/25 settings deliberately expose boundaries and do not change the HTTP ingestion default of 500. Reported code-unit totals are not token counts or measured API costs.
 
 Status: local backend, health route, validated question receipt, and plain-text document creation implemented. File ingestion, persistent databases, retrieval, and model calls are not implemented yet.

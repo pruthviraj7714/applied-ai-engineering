@@ -7,6 +7,8 @@
     "node": ">=24"
   },
   "scripts": {
+    "demo:chunks": "node src/chunking-demo.ts",
+    "demo:policy": "node src/policy-comparison.ts",
     "dev": "node src/server.ts",
     "typecheck": "tsc --noEmit",
     "build": "tsc",

@@ -1,6 +1,7 @@
 import express from 'express';
 import type { ErrorRequestHandler } from 'express';
-import { createDocument, getDocument } from './document-store.ts';
+import { createDocument, getDocument, getDocumentChunks } from './document-store.ts';
+import type { DocumentChunk } from './chunker.ts';
 
 type HealthResponse = {
   status: 'ok';
@@ -15,6 +16,11 @@ type QuestionReceivedResponse = {
 
 type ErrorResponse = {
   error: string;
+};
+
+type DocumentChunksResponse = {
+  documentId: string;
+  chunks: DocumentChunk[];
 };
 
 export const app = express();
@@ -93,6 +99,22 @@ app.get('/documents/:id', (request, response) => {
   }
 
   response.status(200).json(document);
+});
+
+app.get('/documents/:id/chunks', (request, response) => {
+  const chunks = getDocumentChunks(request.params.id);
+
+  if (!chunks) {
+    const body: ErrorResponse = { error: 'Document not found' };
+    response.status(404).json(body);
+    return;
+  }
+
+  const body: DocumentChunksResponse = {
+    documentId: request.params.id,
+    chunks,
+  };
+  response.status(200).json(body);
 });
 
 // Keep this fallback after every route so valid endpoints can respond first.
