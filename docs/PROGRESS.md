@@ -5,7 +5,7 @@ Status: not started → in progress → ready for review → reviewed. Repositor
 | Day | Topic | Status | Evidence / revisit |
 | --- | --- | --- | --- |
 | 01 | AI system design and LLM fundamentals | reviewed | Guided exercise completed: paraphrase failure, misleading matches, threshold tradeoffs, IDF weighting, and source tracing. Final understanding check passed in chat. |
-| 02 | RAG architecture and TypeScript application shell | not started | — |
+| 02 | RAG architecture and TypeScript application shell | reviewed | TypeScript backend, health, document create/read, scoped question receipt, validation, and JSON errors verified. Learner ran health/typecheck and explained document ID reuse in the final chat review. |
 | 03 | Chunking and source provenance | not started | — |
 | 04 | Document parsing and normalization | not started | — |
 | 05 | Embeddings and retrieval evaluation baseline | not started | — |
