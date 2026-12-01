@@ -1,0 +1,30 @@
+{
+  "documentId": "retrieval-policy:v1",
+  "chunkSize": 90,
+  "text": "Approved refunds take five business days after inspection.\n\nCustom items are final sale unless damaged upon arrival.\n\nFor damaged items, email support with photos and your order number.",
+  "questions": [
+    {
+      "id": "direct-refund",
+      "question": "How many business days do refunds take?",
+      "relevantEvidence": ["Approved refunds take five business days after inspection."]
+    },
+    {
+      "id": "paraphrase-refund",
+      "question": "When will I get my money back?",
+      "relevantEvidence": ["Approved refunds take five business days after inspection."]
+    },
+    {
+      "id": "damaged-custom",
+      "question": "My custom items arrived damaged. What exception applies and how do I contact support?",
+      "relevantEvidence": [
+        "Custom items are final sale unless damaged upon arrival.",
+        "For damaged items, email support with photos and your order number."
+      ]
+    },
+    {
+      "id": "unsupported-shipping",
+      "question": "How many business days does shipping take?",
+      "relevantEvidence": []
+    }
+  ]
+}

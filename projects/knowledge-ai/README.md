@@ -73,6 +73,41 @@ Expected: HTTP `201` with `id` (generated UUID), `title`, `text`, and `createdAt
 
 `src/document-store.ts` keeps records in a process-local `Map`, keyed by ID. Records disappear on restart and are not shared between server processes. This is a local, single-user learning backend without authentication; use synthetic data.
 
+## Create a Markdown, HTML, or PDF document
+
+Use `format: "markdown"` or `format: "html"` with the source markup in `text`. For example:
+
+```sh
+curl -i http://127.0.0.1:3000/documents \
+  -H 'Content-Type: application/json' \
+  -d '{"title":"Returns","format":"markdown","text":"# Returns\n\nRefunds take **5 days**."}'
+```
+
+PDFs use `format: "pdf"` and a `base64` field containing standard base64-encoded PDF bytes. Run this example from `projects/knowledge-ai` with the server running.
+
+```sh
+node --input-type=module <<'NODE'
+import { readFile } from 'node:fs/promises';
+
+const bytes = await readFile('fixtures/returns-policy.pdf');
+const response = await fetch('http://127.0.0.1:3000/documents', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ title: 'Returns', format: 'pdf', base64: bytes.toString('base64') }),
+});
+const document = await response.json();
+console.log(response.status, document);
+if (response.ok) {
+  const chunks = await fetch(`http://127.0.0.1:3000/documents/${document.id}/chunks`);
+  console.log(await chunks.json());
+}
+NODE
+```
+
+Success returns HTTP `201` with normalized `text` and `source.format`. PDF documents also have `source.pages`, which lists the physical page numbers and their start and exclusive end offsets in the stored text. The example PDF fits into one chunk with `pageNumbers: [1, 2]`.
+
+Missing or malformed fields return `400`, unsupported formats return `415`, and unreadable, password-protected, or textless PDFs return `422`. Markdown or HTML that yields no text also returns `422`. The 16 KB JSON limit applies to the complete request, including base64 and JSON overhead. Larger requests return `413`.
+
 ## Retrieve a document
 
 Copy the `id` from the creation response and substitute it below:
@@ -91,7 +126,7 @@ Document creation now generates structure-aware chunks with a maximum size of 50
 curl -i http://127.0.0.1:3000/documents/YOUR_DOCUMENT_ID/chunks
 ```
 
-Expected: HTTP `200` with `{"documentId":"...","chunks":[...]}`. Each chunk contains its text, ID, document ID, index, and exclusive-end source offsets. Unknown document IDs return HTTP `404` with `{"error":"Document not found"}`. The route reads existing chunks rather than splitting again.
+Expected: HTTP `200` with `{"documentId":"...","chunks":[...]}`. Each chunk contains its text, ID, document ID, index, and exclusive-end source offsets. PDF chunks also carry the `pageNumbers` whose text ranges overlap the chunk. An empty PDF page contributes no page number to a chunk. Unknown document IDs return HTTP `404` with `{"error":"Document not found"}`. The route reads existing chunks rather than splitting again.
 
 Creating a record does not embed or index it. The question route still acknowledges questions only.
 
@@ -101,4 +136,16 @@ Run `npm run demo:chunks` from this project folder. It compares fixed-size split
 
 Run `npm run demo:policy` for a checked comparison on `fixtures/returns-policy.txt`, a fictional store policy. It shows a return-window phrase recovered by overlap and a single order-number instruction duplicated across chunks. The 90/25 settings deliberately expose boundaries and do not change the HTTP ingestion default of 500. Reported code-unit totals are not token counts or measured API costs.
 
-Status: local backend, health route, validated question receipt, and plain-text document creation implemented. File ingestion, persistent databases, retrieval, and model calls are not implemented yet.
+## Day 5 keyword retrieval baseline
+
+Run `npm run eval:retrieval` from this project directory. No API key or server is needed.
+
+`src/keyword-retriever.ts` ranks supplied chunks by distinct shared lowercase English words and digits, keeps positive scores, and preserves source order on ties. It does not stem words, remove stop words, or understand synonyms. Callers must supply the intended document scope.
+
+`fixtures/retrieval-evaluation.json` contains a synthetic policy and four manually labeled questions: direct wording, a paraphrase, two relevant chunks, and unsupported shipping. The evaluation chunks the same source once at a deliberately small size of 90 code units; this does not change HTTP ingestion's 500 default. Labels resolve to complete evidence-bearing chunks and fail explicitly if chunk changes invalidate them.
+
+Observed keyword results: mean recall@3 on the three answerable questions is 2/3. The refund paraphrase retrieves nothing; the shipping question incorrectly retrieves refund evidence. Unanswerable cases have undefined recall and are reported separately. Precision uses the number actually returned, at most three; with no results it is undefined. This tiny teaching fixture demonstrates failure modes, not general retrieval quality. Similarity scores are not confidence probabilities.
+
+The CLI includes assertions for provenance, valid labels, and these expected behaviors. Real embeddings and a comparison on identical chunks remain unfinished. The HTTP question route still only acknowledges receipt.
+
+Status: local backend with parsing and chunking, plus a standalone keyword retrieval evaluation. Persistent databases, HTTP retrieval, and model calls are future work.

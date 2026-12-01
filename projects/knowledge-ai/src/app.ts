@@ -1,7 +1,8 @@
 import express from 'express';
 import type { ErrorRequestHandler } from 'express';
 import { createDocument, getDocument, getDocumentChunks } from './document-store.ts';
-import type { DocumentChunk } from './chunker.ts';
+import type { StoredChunk } from './document-store.ts';
+import { parseHtml, parseMarkdown, parsePdf, PdfParseError } from './document-parser.ts';
 
 type HealthResponse = {
   status: 'ok';
@@ -20,7 +21,7 @@ type ErrorResponse = {
 
 type DocumentChunksResponse = {
   documentId: string;
-  chunks: DocumentChunk[];
+  chunks: StoredChunk[];
 };
 
 export const app = express();
@@ -69,23 +70,59 @@ app.post('/questions', (request, response) => {
   response.status(200).json(body);
 });
 
-app.post('/documents', (request, response) => {
-  const title: unknown = request.body?.title;
-  const text: unknown = request.body?.text;
+app.post('/documents', async (request, response) => {
+  const rawTitle: unknown = request.body?.title;
+  const format: unknown = request.body?.format;
 
-  if (typeof title !== 'string' || title.trim() === '') {
+  if (typeof rawTitle !== 'string' || rawTitle.trim() === '') {
     const body: ErrorResponse = { error: 'title must be a non-empty string' };
     response.status(400).json(body);
     return;
   }
+  const title = rawTitle.trim();
 
-  if (typeof text !== 'string' || text.trim() === '') {
+  if (format === 'pdf') {
+    const base64: unknown = request.body?.base64;
+    const bytes = typeof base64 === 'string' ? Buffer.from(base64, 'base64') : undefined;
+    if (!bytes?.length || bytes.toString('base64') !== base64) {
+      response.status(400).json({ error: 'base64 must contain PDF bytes in standard base64' });
+      return;
+    }
+
+    try {
+      const { text, pages } = await parsePdf(bytes);
+      const document = createDocument({ title, text, source: { format, pages } });
+      response.status(201).json(document);
+    } catch (error) {
+      if (!(error instanceof PdfParseError)) throw error;
+      response.status(422).json({ error: error.message });
+    }
+    return;
+  }
+
+  if (format !== undefined && format !== 'text' && format !== 'markdown' && format !== 'html') {
+    response.status(415).json({ error: 'format must be text, markdown, html, or pdf' });
+    return;
+  }
+
+  const rawText: unknown = request.body?.text;
+  if (typeof rawText !== 'string' || rawText.trim() === '') {
     const body: ErrorResponse = { error: 'text must be a non-empty string' };
     response.status(400).json(body);
     return;
   }
 
-  const document = createDocument({ title: title.trim(), text: text.trim() });
+  let text = rawText.trim();
+  if (format === 'markdown') text = parseMarkdown(rawText);
+  if (format === 'html') text = parseHtml(rawText);
+  if (!text) {
+    response.status(422).json({ error: 'Document contains no extractable text' });
+    return;
+  }
+
+  const document = createDocument(format === 'markdown' || format === 'html'
+    ? { title, text, source: { format } }
+    : { title, text });
   response.status(201).json(document);
 });
 

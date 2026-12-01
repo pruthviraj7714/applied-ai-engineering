@@ -7,8 +7,8 @@ Status: not started → in progress → ready for review → reviewed. Repositor
 | 01 | AI system design and LLM fundamentals | reviewed | Guided exercise completed: paraphrase failure, misleading matches, threshold tradeoffs, IDF weighting, and source tracing. Final understanding check passed in chat. |
 | 02 | RAG architecture and TypeScript application shell | reviewed | TypeScript backend, health, document create/read, scoped question receipt, validation, and JSON errors verified. Learner ran health/typecheck and explained document ID reuse in the final chat review. |
 | 03 | Chunking and source provenance | reviewed | Reviewed fixed-size/overlap and structure-aware splitting, provenance, stored chunks, and a verified policy comparison showing boundary recovery and repeated evidence. Type-checking and example assertions passed. |
-| 04 | Document parsing and normalization | not started | — |
-| 05 | Embeddings and retrieval evaluation baseline | not started | — |
+| 04 | Document parsing and normalization | reviewed | Text, Markdown, HTML, and PDF ingestion implemented with PDF page provenance. Typecheck and sample PDF extraction passed. Chat review passed: learner explained same-page column mixing despite correct citations, why chunk size cannot repair extraction, and the 422/OCR path for fully scanned PDFs. |
+| 05 | Embeddings and retrieval evaluation baseline | in progress | Learner explained keyword paraphrase failures, topic-confusion negatives, recall, and retrieval versus generation failures. Standalone keyword retriever and four labeled questions implemented; typecheck and eval:retrieval passed. Mean answerable recall@3 = 2/3; paraphrase miss and unsupported-shipping false match demonstrated. Real embeddings comparison remains unfinished. |
 | 06 | Vector search with Qdrant | not started | — |
 | 07 | Reliable ingestion and Week 1 review | not started | — |
 | 08 | Retrieval failures and experiments | not started | — |
