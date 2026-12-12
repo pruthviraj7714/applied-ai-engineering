@@ -3,6 +3,9 @@
     "target": "ES2023",
     "module": "NodeNext",
     "strict": true,
+    // Transformers.js/tokenizers ship declarations incompatible with NodeNext.
+    // Check our source against their types without checking dependency internals.
+    "skipLibCheck": true,
     "rootDir": "src",
     "outDir": "dist",
     "types": ["node"],

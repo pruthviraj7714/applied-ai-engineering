@@ -1,0 +1,264 @@
+{
+  "runtime": {
+    "node": "v24.4.1",
+    "platform": "darwin",
+    "arch": "arm64",
+    "transformers": "4.3.2"
+  },
+  "fixtureSha256": "21cdd9315b1cb63a40c14a1ecc5fcd3ae082e97c59f8ae1acc78d7e0d553d513",
+  "k": 3,
+  "chunks": [
+    {
+      "id": "retrieval-policy:v1:structure:90:0",
+      "documentId": "retrieval-policy:v1",
+      "index": 0,
+      "startOffset": 0,
+      "endOffset": 60,
+      "text": "Approved refunds take five business days after inspection.\n\n"
+    },
+    {
+      "id": "retrieval-policy:v1:structure:90:1",
+      "documentId": "retrieval-policy:v1",
+      "index": 1,
+      "startOffset": 60,
+      "endOffset": 118,
+      "text": "Custom items are final sale unless damaged upon arrival.\n\n"
+    },
+    {
+      "id": "retrieval-policy:v1:structure:90:2",
+      "documentId": "retrieval-policy:v1",
+      "index": 2,
+      "startOffset": 118,
+      "endOffset": 185,
+      "text": "For damaged items, email support with photos and your order number."
+    }
+  ],
+  "questions": [
+    {
+      "id": "direct-refund",
+      "question": "How many business days do refunds take?",
+      "relevantEvidence": [
+        "Approved refunds take five business days after inspection."
+      ]
+    },
+    {
+      "id": "paraphrase-refund",
+      "question": "When will I get my money back?",
+      "relevantEvidence": [
+        "Approved refunds take five business days after inspection."
+      ]
+    },
+    {
+      "id": "damaged-custom",
+      "question": "My custom items arrived damaged. What exception applies and how do I contact support?",
+      "relevantEvidence": [
+        "Custom items are final sale unless damaged upon arrival.",
+        "For damaged items, email support with photos and your order number."
+      ]
+    },
+    {
+      "id": "unsupported-shipping",
+      "question": "How many business days does shipping take?",
+      "relevantEvidence": []
+    }
+  ],
+  "embeddingConfiguration": {
+    "provider": "local",
+    "model": "Xenova/all-MiniLM-L6-v2",
+    "revision": "751bff37182d3f1213fa05d7196b954e230abad9",
+    "dtype": "q8",
+    "device": "cpu",
+    "pooling": "mean",
+    "normalize": "true",
+    "localFilesOnly": "true",
+    "dimensions": 384,
+    "threshold": "none"
+  },
+  "evaluations": [
+    {
+      "retriever": "keyword",
+      "rows": [
+        {
+          "question": "direct-refund",
+          "relevant": 1,
+          "returned": 1,
+          "hits": 1,
+          "recall": 1,
+          "precision": 1,
+          "unsupportedMatch": false,
+          "results": [
+            {
+              "chunkId": "retrieval-policy:v1:structure:90:0",
+              "score": 4,
+              "relevant": true
+            }
+          ]
+        },
+        {
+          "question": "paraphrase-refund",
+          "relevant": 1,
+          "returned": 0,
+          "hits": 0,
+          "recall": 0,
+          "precision": null,
+          "unsupportedMatch": false,
+          "results": []
+        },
+        {
+          "question": "damaged-custom",
+          "relevant": 2,
+          "returned": 2,
+          "hits": 2,
+          "recall": 1,
+          "precision": 1,
+          "unsupportedMatch": false,
+          "results": [
+            {
+              "chunkId": "retrieval-policy:v1:structure:90:2",
+              "score": 4,
+              "relevant": true
+            },
+            {
+              "chunkId": "retrieval-policy:v1:structure:90:1",
+              "score": 3,
+              "relevant": true
+            }
+          ]
+        },
+        {
+          "question": "unsupported-shipping",
+          "relevant": 0,
+          "returned": 1,
+          "hits": 0,
+          "recall": null,
+          "precision": 0,
+          "unsupportedMatch": true,
+          "results": [
+            {
+              "chunkId": "retrieval-policy:v1:structure:90:0",
+              "score": 3,
+              "relevant": false
+            }
+          ]
+        }
+      ],
+      "summary": {
+        "meanAnswerableRecall": 0.6666666666666666,
+        "unanswerableQuestionsReturningEvidence": 1
+      }
+    },
+    {
+      "retriever": "embedding",
+      "rows": [
+        {
+          "question": "direct-refund",
+          "relevant": 1,
+          "returned": 3,
+          "hits": 1,
+          "recall": 1,
+          "precision": 0.3333333333333333,
+          "unsupportedMatch": false,
+          "results": [
+            {
+              "chunkId": "retrieval-policy:v1:structure:90:0",
+              "score": 0.7182664907205193,
+              "relevant": true
+            },
+            {
+              "chunkId": "retrieval-policy:v1:structure:90:1",
+              "score": 0.2693989646740841,
+              "relevant": false
+            },
+            {
+              "chunkId": "retrieval-policy:v1:structure:90:2",
+              "score": 0.1674441045018222,
+              "relevant": false
+            }
+          ]
+        },
+        {
+          "question": "paraphrase-refund",
+          "relevant": 1,
+          "returned": 3,
+          "hits": 1,
+          "recall": 1,
+          "precision": 0.3333333333333333,
+          "unsupportedMatch": false,
+          "results": [
+            {
+              "chunkId": "retrieval-policy:v1:structure:90:0",
+              "score": 0.4599820196264159,
+              "relevant": true
+            },
+            {
+              "chunkId": "retrieval-policy:v1:structure:90:2",
+              "score": 0.2075973999906335,
+              "relevant": false
+            },
+            {
+              "chunkId": "retrieval-policy:v1:structure:90:1",
+              "score": 0.1676185761362558,
+              "relevant": false
+            }
+          ]
+        },
+        {
+          "question": "damaged-custom",
+          "relevant": 2,
+          "returned": 3,
+          "hits": 2,
+          "recall": 1,
+          "precision": 0.6666666666666666,
+          "unsupportedMatch": false,
+          "results": [
+            {
+              "chunkId": "retrieval-policy:v1:structure:90:2",
+              "score": 0.6499910431809354,
+              "relevant": true
+            },
+            {
+              "chunkId": "retrieval-policy:v1:structure:90:1",
+              "score": 0.60517566388364,
+              "relevant": true
+            },
+            {
+              "chunkId": "retrieval-policy:v1:structure:90:0",
+              "score": 0.3101453297300048,
+              "relevant": false
+            }
+          ]
+        },
+        {
+          "question": "unsupported-shipping",
+          "relevant": 0,
+          "returned": 3,
+          "hits": 0,
+          "recall": null,
+          "precision": 0,
+          "unsupportedMatch": true,
+          "results": [
+            {
+              "chunkId": "retrieval-policy:v1:structure:90:1",
+              "score": 0.31864430204190936,
+              "relevant": false
+            },
+            {
+              "chunkId": "retrieval-policy:v1:structure:90:0",
+              "score": 0.312998903742754,
+              "relevant": false
+            },
+            {
+              "chunkId": "retrieval-policy:v1:structure:90:2",
+              "score": 0.2107168953714105,
+              "relevant": false
+            }
+          ]
+        }
+      ],
+      "summary": {
+        "meanAnswerableRecall": 1,
+        "unanswerableQuestionsReturningEvidence": 1
+      }
+    }
+  ]
+}

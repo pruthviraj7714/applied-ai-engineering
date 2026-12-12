@@ -136,16 +136,55 @@ Run `npm run demo:chunks` from this project folder. It compares fixed-size split
 
 Run `npm run demo:policy` for a checked comparison on `fixtures/returns-policy.txt`, a fictional store policy. It shows a return-window phrase recovered by overlap and a single order-number instruction duplicated across chunks. The 90/25 settings deliberately expose boundaries and do not change the HTTP ingestion default of 500. Reported code-unit totals are not token counts or measured API costs.
 
-## Day 5 keyword retrieval baseline
+## Day 5 retrieval comparison
 
-Run `npm run eval:retrieval` from this project directory. No API key or server is needed.
+Run the original offline keyword baseline with `npm run eval:retrieval`. For a real local embeddings comparison, copy `.env.example` to `.env` and run:
 
-`src/keyword-retriever.ts` ranks supplied chunks by distinct shared lowercase English words and digits, keeps positive scores, and preserves source order on ties. It does not stem words, remove stop words, or understand synonyms. Callers must supply the intended document scope.
+```sh
+npm ci
+npm run eval:retrieval:compare
+npm run test:retrieval
+npm run typecheck
+npm run build
+```
 
-`fixtures/retrieval-evaluation.json` contains a synthetic policy and four manually labeled questions: direct wording, a paraphrase, two relevant chunks, and unsupported shipping. The evaluation chunks the same source once at a deliberately small size of 90 code units; this does not change HTTP ingestion's 500 default. Labels resolve to complete evidence-bearing chunks and fail explicitly if chunk changes invalidate them.
+The example explicitly selects `EMBEDDING_PROVIDER=local`, `EMBEDDING_MODEL=Xenova/all-MiniLM-L6-v2`, and a pinned `EMBEDDING_REVISION`. First use downloads model artifacts to ignored `.cache/models`; subsequent inference runs on CPU with q8 weights, mean pooling, normalization, and 384 dimensions. After the first download, set `EMBEDDING_LOCAL_FILES_ONLY=true` to run entirely from the cache. In offline mode, the adapter loads the revision-specific cached directory directly to avoid metadata requests from the library. This uses a pretrained neural embedding model through Transformers.js, not keyword-derived or synthetic vectors. See the [model card](https://huggingface.co/Xenova/all-MiniLM-L6-v2) for the pooling setup.
 
-Observed keyword results: mean recall@3 on the three answerable questions is 2/3. The refund paraphrase retrieves nothing; the shipping question incorrectly retrieves refund evidence. Unanswerable cases have undefined recall and are reported separately. Precision uses the number actually returned, at most three; with no results it is undefined. This tiny teaching fixture demonstrates failure modes, not general retrieval quality. Similarity scores are not confidence probabilities.
+Alternatively set `EMBEDDING_PROVIDER=openai`, `EMBEDDING_MODEL=text-embedding-3-small`, and `OPENAI_API_KEY` in `.env` or the shell. This sends the synthetic chunk/question text to the [OpenAI embeddings API](https://developers.openai.com/api/reference/resources/embeddings/methods/create) and incurs provider usage. No key is bundled or searched for; no provider or model is implicitly selected. Do not set a real key in `.env.example`. OpenAI adapter behavior is tested with mocked HTTP responses; the recorded comparison below uses the local model only.
 
-The CLI includes assertions for provenance, valid labels, and these expected behaviors. Real embeddings and a comparison on identical chunks remain unfinished. The HTTP question route still only acknowledges receipt.
+`src/keyword-retriever.ts` ranks supplied chunks by distinct shared lowercase English words and digits, keeps positive scores, and preserves source order on ties. It does not stem words, remove stop words, or understand synonyms. `src/embedding-retriever.ts` ranks by cosine similarity (normalized dot product), preserving source order on ties. It returns the top k without an abstention threshold, including negative scores if needed. Neither score is a confidence probability or authorization decision; callers supply the intended scope.
 
-Status: local backend with parsing and chunking, plus a standalone keyword retrieval evaluation. Persistent databases, HTTP retrieval, and model calls are future work.
+`fixtures/retrieval-evaluation.json` is unchanged: a synthetic policy and four manually labeled questions cover direct wording, a paraphrase, two relevant chunks, and unsupported shipping. Both retrievers receive the same three chunks from one structure-aware split at 90 code units, the same question text, labels, and k=3. This does not change HTTP ingestion's 500 default. Labels resolve to complete evidence-bearing chunks and fail if chunk changes invalidate them. The embedding model sees exact texts, without label-derived prompts.
+
+The shared evaluator reports relevant/returned/hit counts, recall@3, precision, mean answerable recall, and unanswerable questions returning evidence. Precision divides by the number actually returned, at most three, and is undefined (`null`) for no results. Unanswerable recall is undefined and excluded from mean recall. Embeddings may return more results than keyword because the latter filters zero-overlap chunks; the unchanged metric denominators make that difference visible.
+
+Recorded local run on 2026-12-09:
+
+| Question | Keyword recall@3 | Embedding recall@3 | Keyword returned | Embedding returned | Keyword precision | Embedding precision |
+| --- | --- | --- | --- | --- | --- | --- |
+| direct-refund | 1 | 1 | 1 | 3 | 1 | 1/3 |
+| paraphrase-refund | 0 | 1 | 0 | 3 | undefined | 1/3 |
+| damaged-custom | 1 | 1 | 2 | 3 | 1 | 2/3 |
+| unsupported-shipping | undefined | undefined | 1 | 3 | 0 | 0 |
+
+Mean answerable recall@3: **2/3 keyword, 1 embeddings**. Unanswerable questions returning evidence: **1 of 1 for each**. The refund paraphrase's relevant chunk ranks first with embeddings; keyword returns nothing. However, k equals the entire three-chunk corpus, so embedding recall is guaranteed by returning everything and cannot establish better ranking quality. Embeddings add irrelevant results, lowering precision, and do not solve unsupported questions. The observed paraphrase ranking is useful evidence for this one example, not general retrieval or answer quality. A larger held-out corpus, k smaller than corpus size, and independently evaluated abstention are needed before stronger claims. No threshold was tuned on these labels.
+
+[Recorded JSON evidence](fixtures/retrieval-comparison.local.json) includes the fixture SHA-256, exact chunks and labels, model revision/configuration, runtime versions, per-question ranks/scores, and metrics. To write a fresh report, set `RETRIEVAL_REPORT_PATH=path/to/report.json` before running the comparison (overwrites that file only after a successful evaluation). Provider failures exit nonzero without a partial report or fabricated results. Local downloads require network access; the keyword baseline and unit tests do not.
+
+Validation passed on 2026-12-12: `npm run typecheck`, `npm run build`, `npm run test:retrieval` (6 tests), the original keyword CLI, and the real local comparison from the cached model. Tests cover cosine direction/scaling, ties, invalid vectors/dimensions, metric edge cases, explicit configuration, OpenAI response indexing/failures, and recorded report consistency with current fixture/chunks/labels. `skipLibCheck` skips incompatible third-party Transformers.js/tokenizers declaration internals under NodeNext; strict checking remains enabled for project source.
+
+Status: standalone keyword and real embeddings evaluation implemented. HTTP questions still only acknowledge receipt. Persistent databases, HTTP retrieval, and answer generation remain future work. Day 5 learner review remains pending.
+
+## Day 6 Qdrant demo
+
+Start the pinned local service, bound to loopback only:
+
+```sh
+docker run -d --rm --name knowledge-ai-day6-qdrant -p 127.0.0.1:6333:6333 qdrant/qdrant:v1.20.3
+```
+
+Set the same local embedding variables as Day 5 in `.env` (or the shell), then run `npm run demo:qdrant`. The demo uses the cached MiniLM model, or downloads its artifacts on first use. Stop the container with `docker stop knowledge-ai-day6-qdrant` when finished; `--rm` makes its Qdrant data temporary. For a rerun after stopping, start a fresh container with the command above.
+
+The script creates `knowledge_ai_day6` with 384-dimensional Cosine vectors and a keyword index on `documentId`, then upserts the three unchanged Day 5 policy chunks and one shipping chunk from a separate document. Each point carries document ID, chunk ID, exact text, and source offsets. Both queries use the same shipping question vector and a Qdrant `must` filter for the requested document. On 2026-12-12, Qdrant v1.20.3 returned three unrelated policy chunks for `retrieval-policy:v1` and the single shipping chunk for `shipping-policy:v1`; the script asserted every returned document ID and point count. The shipping chunk scored about 0.72 in its own scope. Scores are similarity, not answer confidence.
+
+This four-point exercise verifies collection setup, indexing, payloads, and filtering. It cannot benchmark HNSW or approximate-search recall. Document filtering enforces the caller's selected scope inside Qdrant; the current local app has no user authorization, so a caller-chosen document ID alone is not an access control boundary. This remains a standalone demo and does not change the HTTP question route. See the [Day 6 lesson](../../06-qdrant/README.md) for the interview concepts and [Qdrant's API documentation](https://api.qdrant.tech/api-reference/search/query-points) for the query endpoint.
