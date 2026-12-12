@@ -3,6 +3,7 @@ import type { ErrorRequestHandler } from 'express';
 import { createDocument, getDocument, getDocumentChunks } from './document-store.ts';
 import type { StoredChunk } from './document-store.ts';
 import { parseHtml, parseMarkdown, parsePdf, PdfParseError } from './document-parser.ts';
+import { ingestionStatus, searchIngestedDocument, submitIngestion } from './ingestion.ts';
 
 type HealthResponse = {
   status: 'ok';
@@ -23,6 +24,8 @@ type DocumentChunksResponse = {
   documentId: string;
   chunks: StoredChunk[];
 };
+
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const app = express();
 
@@ -124,6 +127,52 @@ app.post('/documents', async (request, response) => {
     ? { title, text, source: { format } }
     : { title, text });
   response.status(201).json(document);
+});
+
+// Day 7's text-only queued path is separate from the earlier synchronous document demo.
+app.post('/ingestions', async (request, response) => {
+  const { title, text } = request.body ?? {};
+  if (typeof title !== 'string' || !title.trim() || typeof text !== 'string' || !text.trim()) {
+    response.status(400).json({ error: 'title and text must be non-empty strings' });
+    return;
+  }
+  try {
+    const document = await submitIngestion(title, text, process.env.INGESTION_DEMO_FAIL_FIRST === 'true');
+    response.status(202).json(document);
+  } catch {
+    response.status(503).json({ error: 'Ingestion services unavailable' });
+  }
+});
+
+app.get('/ingestions/:id', async (request, response) => {
+  if (!uuidPattern.test(request.params.id)) {
+    response.status(400).json({ error: 'Invalid ingestion ID' });
+    return;
+  }
+  try {
+    const status = await ingestionStatus(request.params.id);
+    response.status(status ? 200 : 404).json(status ?? { error: 'Ingestion not found' });
+  } catch {
+    response.status(503).json({ error: 'Ingestion services unavailable' });
+  }
+});
+
+app.post('/ingestions/:id/search', async (request, response) => {
+  const question = request.body?.question;
+  if (!uuidPattern.test(request.params.id) || typeof question !== 'string' || !question.trim()) {
+    response.status(400).json({ error: 'Valid ingestion ID and question are required' });
+    return;
+  }
+  try {
+    const results = await searchIngestedDocument(request.params.id, question.trim());
+    response.status(results ? 200 : 404).json(results ? { results } : { error: 'Ingestion not found' });
+  } catch (error) {
+    if (error instanceof Error && error.message === 'Document is not searchable yet') {
+      response.status(409).json({ error: error.message });
+      return;
+    }
+    response.status(503).json({ error: 'Search services unavailable' });
+  }
 });
 
 app.get('/documents/:id', (request, response) => {

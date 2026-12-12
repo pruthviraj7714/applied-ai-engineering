@@ -26,6 +26,7 @@ Each session moves through theory, architecture, implementation, failure analysi
 - `projects/ai-pitch-deck` and `projects/memory-agent`: small extension labs.
 - `mcp-server`: interoperability lab, reusing an existing capability.
 - `docs`: curriculum, study workflow, decisions, and progress tracking.
+- `review/week-1`: interview study notes for the first seven sessions.
 
 Future SDKs and services will be selected and their official documentation checked at the lesson where they are used. We will pin installed versions then, rather than guessing dependencies now.
 

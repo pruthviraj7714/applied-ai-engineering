@@ -188,3 +188,29 @@ Set the same local embedding variables as Day 5 in `.env` (or the shell), then r
 The script creates `knowledge_ai_day6` with 384-dimensional Cosine vectors and a keyword index on `documentId`, then upserts the three unchanged Day 5 policy chunks and one shipping chunk from a separate document. Each point carries document ID, chunk ID, exact text, and source offsets. Both queries use the same shipping question vector and a Qdrant `must` filter for the requested document. On 2026-12-12, Qdrant v1.20.3 returned three unrelated policy chunks for `retrieval-policy:v1` and the single shipping chunk for `shipping-policy:v1`; the script asserted every returned document ID and point count. The shipping chunk scored about 0.72 in its own scope. Scores are similarity, not answer confidence.
 
 This four-point exercise verifies collection setup, indexing, payloads, and filtering. It cannot benchmark HNSW or approximate-search recall. Document filtering enforces the caller's selected scope inside Qdrant; the current local app has no user authorization, so a caller-chosen document ID alone is not an access control boundary. This remains a standalone demo and does not change the HTTP question route. See the [Day 6 lesson](../../06-qdrant/README.md) for the interview concepts and [Qdrant's API documentation](https://api.qdrant.tech/api-reference/search/query-points) for the query endpoint.
+
+## Day 7 queued ingestion
+
+Start isolated, temporary local services (if the Day 6 Qdrant container is already running, omit its line):
+
+```sh
+docker run -d --rm --name knowledge-ai-day6-qdrant -p 127.0.0.1:6333:6333 qdrant/qdrant:v1.20.3
+docker run -d --rm --name knowledge-ai-day7-postgres -e POSTGRES_USER=knowledge -e POSTGRES_PASSWORD=knowledge_local -e POSTGRES_DB=knowledge_ai -p 127.0.0.1:5434:5432 postgres:17-alpine
+docker run -d --rm --name knowledge-ai-day7-redis -p 127.0.0.1:6380:6379 redis:7.2-alpine
+```
+
+Copy `.env.example` to `.env`. For a cached local embedding model, set `EMBEDDING_LOCAL_FILES_ONLY=true`. From this project directory run `npm ci`, `npm run db:migrate`, then `npm run demo:ingestion`. The demo starts an HTTP server and worker on an ephemeral port, uploads the same synthetic text twice before completion and once after, injects one transient failure, polls status, and searches the indexed chunk. Its first run can download the configured model; the recorded check used cached model artifacts. Prisma client generation runs on `npm ci`; schema and migration are in `prisma/`.
+
+Recorded on 2026-12-12: the demo observed `retrying` after attempt 1, then `processing`, then `searchable` after attempt 2. Uploads before and after completion returned the same PostgreSQL document ID. Qdrant returned one chunk for the refund question after indexing, with no duplicate point from the retry or duplicate uploads. The HTTP path, `npm run typecheck`, and `npm run build` passed.
+
+To try the API yourself, run `npm run worker:ingestion` in one terminal and `npm run dev` in another. Then:
+
+```sh
+curl -sS -X POST http://127.0.0.1:3000/ingestions -H 'Content-Type: application/json' -d '{"title":"Refund policy","text":"Refunds take five business days after inspection."}'
+curl -sS http://127.0.0.1:3000/ingestions/YOUR_INGESTION_ID
+curl -sS -X POST http://127.0.0.1:3000/ingestions/YOUR_INGESTION_ID/search -H 'Content-Type: application/json' -d '{"question":"How many business days do refunds take?"}'
+```
+
+Upload returns `202` with ID, status, and content fingerprint. Polling returns PostgreSQL status plus BullMQ job state/progress. Search returns `409` until status is `searchable`; then it embeds the question and queries Qdrant with a mandatory `documentId` filter. It does not generate an answer. This local path accepts text only and has no user authentication. The content fingerprint is based on trimmed text, so duplicate text under a different title resolves to the first upload. BullMQ jobs remain stored to preserve the duplicate job ID; no retention policy is configured.
+
+The upload row and queue job are not created atomically. If Redis fails after PostgreSQL accepts the row, the row can remain `queued` without a job. While Redis is unavailable the status endpoint may return `503`; after recovery it can report `jobState: "missing"`. Submitting the same text again re-enqueues the existing row. A transactional outbox or reconciliation loop is needed before calling this reliable in production. The Docker commands use `--rm` without volumes, so data is temporary. Stop them with `docker stop knowledge-ai-day7-redis knowledge-ai-day7-postgres knowledge-ai-day6-qdrant` when finished. See [Day 7 notes](../../07-production-ingestion/README.md) for the review questions and [BullMQ's retry guide](https://docs.bullmq.io/guide/retrying-failing-jobs) for attempt/backoff semantics.
